@@ -238,7 +238,10 @@ function renderForm(data) {
 
       <div class="form-section">
         <div class="form-section-title">⚠️ Datos de la Falla</div>
-        <div class="form-group"><label>Fecha de la Falla</label><input type="date" id="f_falla_fecha" value="${data?.falla_fecha_reporte||today}"></div>
+        <div class="form-row">
+          <div class="form-group"><label>Fecha de la Falla</label><input type="date" id="f_falla_fecha" value="${data?.falla_fecha_reporte||today}"></div>
+          <div class="form-group"><label>Descripción de la falla</label><input id="f_descripcion_falla" value="${data?.descripcion_falla||''}" placeholder="Describe la falla encontrada..."></div>
+        </div>
         <div class="form-group"><label>¿Cómo fue identificado el fallo?</label>
           <select id="f_como_identificado">
             <option value="">Seleccionar...</option>
@@ -575,6 +578,7 @@ async function saveForm(isEdit) {
     hora_cierre: $('f_hora_cierre')?.value || '',
     estacion, equipo, loc_id,
     falla_fecha_reporte: $('f_falla_fecha')?.value || '',
+    descripcion_falla: $('f_descripcion_falla')?.value || '',
     como_fue_identificado: $('f_como_identificado')?.value || '',
     causa_raiz: $('f_causa_raiz')?.value || '',
     metodo_diagnostico: $('f_metodo_diagnostico')?.value || '',

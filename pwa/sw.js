@@ -1,4 +1,4 @@
-const CACHE = 'hitchi-v1';
+const CACHE = 'hitchi-v1.0.1';
 const ASSETS = [
   './',
   './index.html',

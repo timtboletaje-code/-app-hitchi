@@ -34,7 +34,7 @@ if (usePg) {
     await run(`CREATE TABLE IF NOT EXISTS incidencias (
       folio TEXT PRIMARY KEY, f_reporte TEXT, h_reporte TEXT, f_llegada TEXT, h_llegada TEXT,
       fecha_cierre TEXT, hora_cierre TEXT, estacion TEXT, equipo TEXT, loc_id TEXT,
-      falla_fecha_reporte TEXT, como_fue_identificado TEXT, causa_raiz TEXT, metodo_diagnostico TEXT,
+      falla_fecha_reporte TEXT, descripcion_falla TEXT, como_fue_identificado TEXT, causa_raiz TEXT, metodo_diagnostico TEXT,
       descripcion_correccion TEXT, tipo_pruebas TEXT, estado_equipo TEXT, acciones_preventivas TEXT,
       herramienta_material TEXT, refacciones TEXT, tecnico_asignado TEXT, gerente_mantenimiento TEXT,
       supervisor_uo_timt TEXT, estado TEXT DEFAULT 'EN PROCESO', revisado INTEGER DEFAULT 0,
@@ -45,6 +45,7 @@ if (usePg) {
       FOREIGN KEY (folio) REFERENCES incidencias(folio))`);
     try { await run("ALTER TABLE incidencias ADD COLUMN IF NOT EXISTS revisado INTEGER DEFAULT 0"); } catch(e) {}
     try { await run("ALTER TABLE incidencias ADD COLUMN IF NOT EXISTS nota_supervision TEXT DEFAULT ''"); } catch(e) {}
+    try { await run("ALTER TABLE incidencias ADD COLUMN IF NOT EXISTS descripcion_falla TEXT DEFAULT ''"); } catch(e) {}
     const mxNow = mxTimestamp();
     try { await run("UPDATE incidencias SET created_at = $1 WHERE created_at IS NULL", [mxNow]); } catch(e) {}
     try { await run("UPDATE incidencias SET f_reporte = $1 WHERE f_reporte IS NULL OR f_reporte = ''", [mxDateStr()]); } catch(e) {}
@@ -85,10 +86,11 @@ if (usePg) {
     sqliteDb = fs.existsSync(DB_PATH) ? new SQL.Database(fs.readFileSync(DB_PATH)) : new SQL.Database();
     const d = sqliteDb;
 
-    d.run(`CREATE TABLE IF NOT EXISTS incidencias (folio TEXT PRIMARY KEY, f_reporte TEXT, h_reporte TEXT, f_llegada TEXT, h_llegada TEXT, fecha_cierre TEXT, hora_cierre TEXT, estacion TEXT, equipo TEXT, loc_id TEXT, falla_fecha_reporte TEXT, como_fue_identificado TEXT, causa_raiz TEXT, metodo_diagnostico TEXT, descripcion_correccion TEXT, tipo_pruebas TEXT, estado_equipo TEXT, acciones_preventivas TEXT, herramienta_material TEXT, refacciones TEXT, tecnico_asignado TEXT, gerente_mantenimiento TEXT, supervisor_uo_timt TEXT, estado TEXT DEFAULT 'EN PROCESO', revisado INTEGER DEFAULT 0, nota_supervision TEXT DEFAULT '', created_at TEXT DEFAULT (datetime('now', '-6 hours')))`);
+    d.run(`CREATE TABLE IF NOT EXISTS incidencias (folio TEXT PRIMARY KEY, f_reporte TEXT, h_reporte TEXT, f_llegada TEXT, h_llegada TEXT, fecha_cierre TEXT, hora_cierre TEXT, estacion TEXT, equipo TEXT, loc_id TEXT, falla_fecha_reporte TEXT, descripcion_falla TEXT, como_fue_identificado TEXT, causa_raiz TEXT, metodo_diagnostico TEXT, descripcion_correccion TEXT, tipo_pruebas TEXT, estado_equipo TEXT, acciones_preventivas TEXT, herramienta_material TEXT, refacciones TEXT, tecnico_asignado TEXT, gerente_mantenimiento TEXT, supervisor_uo_timt TEXT, estado TEXT DEFAULT 'EN PROCESO', revisado INTEGER DEFAULT 0, nota_supervision TEXT DEFAULT '', created_at TEXT DEFAULT (datetime('now', '-6 hours')))`);
     d.run(`CREATE TABLE IF NOT EXISTS fotos (id INTEGER PRIMARY KEY AUTOINCREMENT, folio TEXT, url_foto TEXT, tipo TEXT, fecha_toma TEXT DEFAULT (datetime('now', '-6 hours')), FOREIGN KEY (folio) REFERENCES incidencias(folio))`);
     try { d.run("ALTER TABLE incidencias ADD COLUMN revisado INTEGER DEFAULT 0"); } catch(e) {}
     try { d.run("ALTER TABLE incidencias ADD COLUMN nota_supervision TEXT DEFAULT ''"); } catch(e) {}
+    try { d.run("ALTER TABLE incidencias ADD COLUMN descripcion_falla TEXT DEFAULT ''"); } catch(e) {}
     try { d.run("UPDATE incidencias SET created_at = datetime('now', '-6 hours') WHERE created_at IS NULL"); } catch(e) {}
     try { d.run("UPDATE incidencias SET f_reporte = date('now') WHERE f_reporte IS NULL OR f_reporte = ''"); } catch(e) {}
     try { d.run("UPDATE fotos SET fecha_toma = datetime('now', '-6 hours') WHERE fecha_toma IS NULL"); } catch(e) {}
@@ -219,8 +221,8 @@ app.post('/api/incidencias', async (req, res) => {
   const d = req.body;
   if (!d.estacion || !d.equipo) return res.status(400).json({ error: 'Estación y equipo requeridos' });
   const folio = d.folio || `HIT-${new Date().toISOString().replace(/[^0-9]/g,'').slice(0,14)}`;
-  await run(`INSERT INTO incidencias (folio, f_reporte, h_reporte, f_llegada, h_llegada, fecha_cierre, hora_cierre, estacion, equipo, loc_id, falla_fecha_reporte, como_fue_identificado, causa_raiz, metodo_diagnostico, descripcion_correccion, tipo_pruebas, estado_equipo, acciones_preventivas, herramienta_material, refacciones, tecnico_asignado, gerente_mantenimiento, supervisor_uo_timt, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-    [folio, d.f_reporte||new Date().toISOString().split('T')[0], d.h_reporte||'', d.f_llegada||'', d.h_llegada||'', d.fecha_cierre||'', d.hora_cierre||'', d.estacion, d.equipo, d.loc_id||'', d.falla_fecha_reporte||'', d.como_fue_identificado||'', d.causa_raiz||'', d.metodo_diagnostico||'', d.descripcion_correccion||'', d.tipo_pruebas||'', d.estado_equipo||'', d.acciones_preventivas||'', d.herramienta_material||'', d.refacciones||'', d.tecnico_asignado||'', d.gerente_mantenimiento||'', d.supervisor_uo_timt||'', mxTimestamp()]);
+  await run(`INSERT INTO incidencias (folio, f_reporte, h_reporte, f_llegada, h_llegada, fecha_cierre, hora_cierre, estacion, equipo, loc_id, falla_fecha_reporte, descripcion_falla, como_fue_identificado, causa_raiz, metodo_diagnostico, descripcion_correccion, tipo_pruebas, estado_equipo, acciones_preventivas, herramienta_material, refacciones, tecnico_asignado, gerente_mantenimiento, supervisor_uo_timt, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+    [folio, d.f_reporte||new Date().toISOString().split('T')[0], d.h_reporte||'', d.f_llegada||'', d.h_llegada||'', d.fecha_cierre||'', d.hora_cierre||'', d.estacion, d.equipo, d.loc_id||'', d.falla_fecha_reporte||'', d.descripcion_falla||'', d.como_fue_identificado||'', d.causa_raiz||'', d.metodo_diagnostico||'', d.descripcion_correccion||'', d.tipo_pruebas||'', d.estado_equipo||'', d.acciones_preventivas||'', d.herramienta_material||'', d.refacciones||'', d.tecnico_asignado||'', d.gerente_mantenimiento||'', d.supervisor_uo_timt||'', mxTimestamp()]);
   res.json({ folio });
 });
 
@@ -244,7 +246,7 @@ app.get('/api/incidencias/:folio', async (req, res) => {
 });
 
 app.put('/api/incidencias/:folio', async (req, res) => {
-  const fields = ['folio','f_reporte','h_reporte','f_llegada','h_llegada','fecha_cierre','hora_cierre','estacion','equipo','loc_id','falla_fecha_reporte','como_fue_identificado','causa_raiz','metodo_diagnostico','descripcion_correccion','tipo_pruebas','estado_equipo','acciones_preventivas','herramienta_material','refacciones','tecnico_asignado','gerente_mantenimiento','supervisor_uo_timt','estado','revisado','nota_supervision'];
+  const fields = ['folio','f_reporte','h_reporte','f_llegada','h_llegada','fecha_cierre','hora_cierre','estacion','equipo','loc_id','falla_fecha_reporte','descripcion_falla','como_fue_identificado','causa_raiz','metodo_diagnostico','descripcion_correccion','tipo_pruebas','estado_equipo','acciones_preventivas','herramienta_material','refacciones','tecnico_asignado','gerente_mantenimiento','supervisor_uo_timt','estado','revisado','nota_supervision'];
   const sets = []; const p = [];
   for (const f of fields) { if (req.body[f] !== undefined) { sets.push(`${f} = ?`); p.push(req.body[f]); } }
   if (req.body.folio && req.body.folio !== req.params.folio) {
@@ -555,7 +557,6 @@ async function generarPDF(folio) {
     }
 
     // Header
-    doc.fontSize(6.5).font('Helvetica').fill('#555555').text(`Fecha: ${i.f_reporte || ''}`, M, y, { width: W, align: 'right' });
     y += 3;
     doc.fontSize(9).font('Helvetica-Bold').fill('#000000').text('Reporte de Atención de Incidencia Mantenimiento Correctivo Versión 4', M, y, { width: W, align: 'center' });
     y += 14;
@@ -578,7 +579,15 @@ async function generarPDF(folio) {
 
     // DESCRIPCIÓN DE LA FALLA
     drawSectionTitle('DESCRIPCIÓN DE LA FALLA', y); y += 14;
-    drawTextLabel(M, y, W, smallH, 'Fecha de Reporte', i.falla_fecha_reporte); y += smallH;
+    doc.rect(M, y, W, smallH).stroke('#cccccc');
+    const fechaRepLabel = 'Fecha de Reporte: ';
+    doc.fill('#555').fontSize(5.5).font('Helvetica-Bold').text(fechaRepLabel, M + 2, y + 1, { width: 74, continued: false });
+    const fechaRepVal = i.falla_fecha_reporte || '';
+    doc.fill('#000').fontSize(6.5).font('Helvetica').text(fechaRepVal, M + 76, y + 1, { width: 68, continued: false });
+    const descLabel = '| Descripción de la falla: ';
+    doc.fill('#555').fontSize(5.5).font('Helvetica-Bold').text(descLabel, M + 146, y + 1, { width: 90, continued: false });
+    doc.fill('#000').fontSize(6.5).font('Helvetica').text(i.descripcion_falla || '', M + 236, y + 1, { width: W - 240, continued: false });
+    y += smallH;
     doc.rect(M, y, W, smallH + 1).stroke('#cccccc');
     doc.fill('#555').fontSize(5.5).font('Helvetica-Bold').text('Como fue identificado el Fallo', M + 2, y + 1, { width: 130 });
     let cx = M + 132;

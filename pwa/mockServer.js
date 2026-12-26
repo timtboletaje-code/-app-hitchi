@@ -154,7 +154,6 @@
       if (value) doc.fill('#000').fontSize(6.5).font('Helvetica').text(value, x + 2, ypos + 7, { width: w - 4 });
     }
 
-    doc.fontSize(6.5).font('Helvetica').fill('#555555').text(`Fecha: ${inc.f_reporte || ''}`, M, y, { width: W, align: 'right' });
     y += 3;
     doc.fontSize(9).font('Helvetica-Bold').fill('#000000').text('Reporte de Atención de Incidencia Mantenimiento Correctivo Versión 4', M, y, { width: W, align: 'center' });
     y += 14;
@@ -175,7 +174,15 @@
     drawTextLabel(M + col4 * 3, y, col4, rowH, 'Estación', inc.estacion); y += rowH + 2;
 
     drawSectionTitle('DESCRIPCIÓN DE LA FALLA', y); y += 14;
-    drawTextLabel(M, y, W, smallH, 'Fecha de Reporte', inc.falla_fecha_reporte); y += smallH;
+    doc.rect(M, y, W, smallH).stroke('#cccccc');
+    const fechaRepLabel = 'Fecha de Reporte: ';
+    doc.fill('#555').fontSize(5.5).font('Helvetica-Bold').text(fechaRepLabel, M + 2, y + 1, { width: 74, continued: false });
+    const fechaRepVal = inc.falla_fecha_reporte || '';
+    doc.fill('#000').fontSize(6.5).font('Helvetica').text(fechaRepVal, M + 76, y + 1, { width: 68, continued: false });
+    const descLabel = '| Descripción de la falla: ';
+    doc.fill('#555').fontSize(5.5).font('Helvetica-Bold').text(descLabel, M + 146, y + 1, { width: 90, continued: false });
+    doc.fill('#000').fontSize(6.5).font('Helvetica').text(inc.descripcion_falla || '', M + 236, y + 1, { width: W - 240, continued: false });
+    y += smallH;
     doc.rect(M, y, W, smallH + 1).stroke('#cccccc');
     doc.fill('#555').fontSize(5.5).font('Helvetica-Bold').text('Como fue identificado el Fallo', M + 2, y + 1, { width: 130 });
     let cx = M + 132;
@@ -702,7 +709,7 @@
         h_reporte: d.h_reporte || '', f_llegada: d.f_llegada || '', h_llegada: d.h_llegada || '',
         fecha_cierre: d.fecha_cierre || '', hora_cierre: d.hora_cierre || '',
         estacion: d.estacion, equipo: d.equipo, loc_id: d.loc_id || '',
-        falla_fecha_reporte: d.falla_fecha_reporte || '', como_fue_identificado: d.como_fue_identificado || '',
+        falla_fecha_reporte: d.falla_fecha_reporte || '', descripcion_falla: d.descripcion_falla || '', como_fue_identificado: d.como_fue_identificado || '',
         causa_raiz: d.causa_raiz || '', metodo_diagnostico: d.metodo_diagnostico || '',
         descripcion_correccion: d.descripcion_correccion || '', tipo_pruebas: d.tipo_pruebas || '',
         estado_equipo: d.estado_equipo || '', acciones_preventivas: d.acciones_preventivas || '',
@@ -741,7 +748,7 @@
       const body = JSON.parse(opts.body || '{}');
       const inc = await getIncidencia(m[1]);
       if (!inc) return jsonResponse({ error: 'No encontrado' }, 404);
-      const fields = ['f_reporte', 'h_reporte', 'f_llegada', 'h_llegada', 'fecha_cierre', 'hora_cierre', 'estacion', 'equipo', 'loc_id', 'falla_fecha_reporte', 'como_fue_identificado', 'causa_raiz', 'metodo_diagnostico', 'descripcion_correccion', 'tipo_pruebas', 'estado_equipo', 'acciones_preventivas', 'herramienta_material', 'refacciones', 'tecnico_asignado', 'gerente_mantenimiento', 'supervisor_uo_timt', 'estado', 'revisado', 'nota_supervision'];
+      const fields = ['f_reporte', 'h_reporte', 'f_llegada', 'h_llegada', 'fecha_cierre', 'hora_cierre', 'estacion', 'equipo', 'loc_id', 'falla_fecha_reporte', 'descripcion_falla', 'como_fue_identificado', 'causa_raiz', 'metodo_diagnostico', 'descripcion_correccion', 'tipo_pruebas', 'estado_equipo', 'acciones_preventivas', 'herramienta_material', 'refacciones', 'tecnico_asignado', 'gerente_mantenimiento', 'supervisor_uo_timt', 'estado', 'revisado', 'nota_supervision'];
       let target = inc;
       if (body.folio && body.folio !== inc.folio) {
         delete inc.folio;
