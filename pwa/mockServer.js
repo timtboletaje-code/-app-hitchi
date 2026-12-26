@@ -126,8 +126,8 @@
 
     const logoIzq = window.LOGO_IZQ;
     const logoDer = window.LOGO_DER;
-    if (logoIzq) try { doc.image(logoIzq, M, 12, { width: 50 }); } catch (e) {}
-    if (logoDer) try { doc.image(logoDer, M + W - 50, 12, { width: 50 }); } catch (e) {}
+    if (logoIzq) try { doc.image(logoIzq, M, 8, { fit: [120, 38] }); } catch (e) {}
+    if (logoDer) try { doc.image(logoDer, M + W - 120, 8, { fit: [120, 38] }); } catch (e) {}
 
     let y = 45;
     const pageBottom = PH - 30;
