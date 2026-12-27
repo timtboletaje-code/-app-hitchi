@@ -257,7 +257,7 @@ app.put('/api/incidencias/:folio', async (req, res) => {
   if (sets.length) {
     p.push(folioFinal);
     await run(`UPDATE incidencias SET ${sets.join(', ')} WHERE folio = ?`, p);
-    if (req.body.estado === 'ENVIADO') generarYEnviarPDF(folioFinal);
+    if (req.body.estado === 'ENVIADO') generarYEnviarPDF(folioFinal).catch(e => console.error('[EMAIL] Error (async) al enviar PDF:', e));
   }
   res.json({ success: true });
 });
@@ -752,16 +752,52 @@ app.get('/api/excel-completo', async (req, res) => {
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
+function getMailConfig() {
+  const host = process.env.SMTP_HOST || 'smtp.gmail.com';
+  const port = parseInt(process.env.SMTP_PORT || '587', 10);
+  const user = process.env.SMTP_USER || process.env.EMAIL_USER || '';
+  const pass = process.env.SMTP_PASS || process.env.EMAIL_PASS || '';
+  const from = process.env.SMTP_FROM || (user ? `"App Hitchi" <${user}>` : '"App Hitchi" <no-reply@app-hitchi.local>');
+  const to = process.env.MAIL_TO || 'timtboletaje@gmail.com';
+  const cc = process.env.MAIL_CC || 'marianozar.c@gmail.com';
+  return { host, port, secure: port === 465, user, pass, from, to, cc };
+}
+
+async function verificarSMTP() {
+  const cfg = getMailConfig();
+  if (!cfg.user || !cfg.pass) {
+    console.log('[EMAIL] SMTP no configurado (faltan SMTP_USER/SMTP_PASS o EMAIL_USER/EMAIL_PASS). Se omitirá el envío.');
+    return;
+  }
+  try {
+    const t = nodemailer.createTransport({ host: cfg.host, port: cfg.port, secure: cfg.secure, auth: { user: cfg.user, pass: cfg.pass } });
+    await t.verify();
+    console.log(`[EMAIL] SMTP verificado OK (${cfg.host}:${cfg.port}, user=${cfg.user})`);
+  } catch (e) {
+    console.error('[EMAIL] Error verificando SMTP al iniciar:', e);
+  }
+}
+
 async function generarYEnviarPDF(folio) {
   try {
-    const i = await get('SELECT * FROM incidencias WHERE folio = ?', [folio]); if (!i) return;
+    const i = await get('SELECT * FROM incidencias WHERE folio = ?', [folio]); if (!i) { console.error('[EMAIL] Incidencia no encontrada para envío:', folio); return; }
     const pdf = await generarPDF(folio);
-    const ue = process.env.EMAIL_USER || '', up = process.env.EMAIL_PASS || '';
-    if (!ue || !up) { console.log('Email no configurado. PDF generado para', folio); return; }
-    const t = nodemailer.createTransport({ host:'smtp.gmail.com', port:587, secure:false, auth:{user:ue, pass:up} });
-    await t.sendMail({ from:`"App Hitchi" <${ue}>`, to:'timtboletaje@gmail.com', cc:'marianozar.c@gmail.com', subject:`Reporte de Mantenimiento - ${folio}`, text:`Folio: ${folio}\nEstación: ${i.estacion}\nEquipo: ${i.equipo}\nTécnico: ${i.tecnico_asignado}`, attachments:[{filename:`reporte-${folio}.pdf`, content:pdf}] });
-    console.log(`Email enviado: ${folio}`);
-  } catch(e) { console.error('Error email:', e.message); }
+    const cfg = getMailConfig();
+    if (!cfg.user || !cfg.pass) { console.log('[EMAIL] Email no configurado. PDF generado para', folio); return; }
+    const t = nodemailer.createTransport({ host: cfg.host, port: cfg.port, secure: cfg.secure, auth: { user: cfg.user, pass: cfg.pass } });
+    const info = await t.sendMail({
+      from: cfg.from,
+      to: cfg.to,
+      cc: cfg.cc,
+      subject: `Reporte de Mantenimiento - ${folio}`,
+      text: `Folio: ${folio}\nEstación: ${i.estacion}\nEquipo: ${i.equipo}\nTécnico: ${i.tecnico_asignado}`,
+      attachments: [{ filename: `reporte-${folio}.pdf`, content: pdf, contentType: 'application/pdf' }]
+    });
+    console.log(`[EMAIL] Email enviado: ${folio} -> to=${cfg.to} cc=${cfg.cc} messageId=${info && info.messageId}`);
+  } catch (e) {
+    console.error('[EMAIL] Error enviando correo para', folio, ':', e);
+    throw e;
+  }
 }
 
 app.post('/api/incidencias/:folio/enviar', async (req, res) => {
@@ -775,5 +811,9 @@ app.use((err, req, res, next) => {
 });
 
 initDB().then(() => {
-  app.listen(PORT, () => { console.log(`App Hitchi en http://localhost:${PORT}`); console.log(`Equipos: ${equipos.length} en ${estacionesUnicas.length} estaciones`); });
+  app.listen(PORT, () => {
+    console.log(`App Hitchi en http://localhost:${PORT}`);
+    console.log(`Equipos: ${equipos.length} en ${estacionesUnicas.length} estaciones`);
+    verificarSMTP();
+  });
 }).catch(e => { console.error('Error:', e); process.exit(1); });
