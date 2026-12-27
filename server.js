@@ -249,14 +249,15 @@ app.put('/api/incidencias/:folio', async (req, res) => {
   const fields = ['folio','f_reporte','h_reporte','f_llegada','h_llegada','fecha_cierre','hora_cierre','estacion','equipo','loc_id','falla_fecha_reporte','descripcion_falla','como_fue_identificado','causa_raiz','metodo_diagnostico','descripcion_correccion','tipo_pruebas','estado_equipo','acciones_preventivas','herramienta_material','refacciones','tecnico_asignado','gerente_mantenimiento','supervisor_uo_timt','estado','revisado','nota_supervision'];
   const sets = []; const p = [];
   for (const f of fields) { if (req.body[f] !== undefined) { sets.push(`${f} = ?`); p.push(req.body[f]); } }
+  const folioFinal = (req.body.folio && req.body.folio !== req.params.folio) ? req.body.folio : req.params.folio;
   if (req.body.folio && req.body.folio !== req.params.folio) {
     await run(`UPDATE incidencias SET folio = ? WHERE folio = ?`, [req.body.folio, req.params.folio]);
     await run('UPDATE fotos SET folio = ? WHERE folio = ?', [req.body.folio, req.params.folio]);
   }
   if (sets.length) {
-    p.push(req.params.folio);
+    p.push(folioFinal);
     await run(`UPDATE incidencias SET ${sets.join(', ')} WHERE folio = ?`, p);
-    if (req.body.estado === 'ENVIADO') generarYEnviarPDF(req.params.folio);
+    if (req.body.estado === 'ENVIADO') generarYEnviarPDF(folioFinal);
   }
   res.json({ success: true });
 });
@@ -528,7 +529,7 @@ async function generarPDF(folio) {
     // Logos
     const logoIzq = path.join(__dirname, 'public', 'logo-izquierdo.png');
     const logoDer = path.join(__dirname, 'public', 'logo-derecho.png');
-    if (fs.existsSync(logoIzq)) try { doc.image(logoIzq, M, 8, { fit: [120, 38] }); } catch(e) {}
+    if (fs.existsSync(logoIzq)) try { doc.image(logoIzq, M, 8, { width: 69 }); } catch(e) {}
     if (fs.existsSync(logoDer)) try { doc.image(logoDer, M + W - 120, 8, { fit: [120, 38] }); } catch(e) {}
 
     let y = 45;

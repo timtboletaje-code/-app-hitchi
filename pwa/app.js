@@ -636,9 +636,10 @@ async function saveForm(isEdit) {
       if (despuesCount > 4) { alert(`❌ Máximo 4 fotos DESPUÉS. Actual: ${despuesCount}`); return; }
 
       body.estado = 'ENVIADO';
+      const folioFinal = body.folio || currentFolio;
       await fetch(`${API}/api/incidencias/${currentFolio}`, { method:'PUT', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) });
 
-      const envRes = await fetch(`${API}/api/incidencias/${currentFolio}/enviar`, { method:'POST' });
+      const envRes = await fetch(`${API}/api/incidencias/${folioFinal}/enviar`, { method:'POST' });
       const envData = await envRes.json();
       if (envData.success) alert('✅ Reporte guardado. PDF generado para envío manual.');
       else alert('✅ Reporte guardado.');

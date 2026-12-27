@@ -1,5 +1,10 @@
 CHANGELOG
 
+[1.0.3] - 2026-12-26
+Cambiados
+- PDF encabezado: logo "EL INSURGENTE" (izquierdo) ajustado a ancho exacto del texto "DATOS GENERALES" (68.82pt). Logo HITACHI y resto del PDF sin cambios.
+- Corrección: al editar un reporte y cambiar el folio, los cambios no se reflejaban al enviar/PDF por usar el folio anterior; ahora se usa el folio final.
+
 [1.0.2] - 2026-12-26
 Cambiados
 - PDF encabezado: logo "EL INSURGENTE" (izquierdo) más ancho (~mismo ancho que "DATOS GENERALES").

@@ -1,6 +1,6 @@
 {
   "name": "app-hitchi",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "Sistema de registro de incidencias de mantenimiento",
   "main": "server.js",
   "scripts": {
