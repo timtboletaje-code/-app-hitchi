@@ -753,9 +753,9 @@ app.get('/api/excel-completo', async (req, res) => {
 });
 
 function getMailConfig() {
-  const host = process.env.SMTP_HOST || 'smtp.gmail.com';
+  const host = process.env.SMTP_HOST || 'smtp-relay.brevo.com';
   const port = parseInt(process.env.SMTP_PORT || '587', 10);
-  const user = process.env.SMTP_USER || process.env.EMAIL_USER || '';
+  const user = process.env.SMTP_USER || process.env.EMAIL_USER || 'cbd6a0001@smtp-brevo.com';
   const pass = process.env.SMTP_PASS || process.env.EMAIL_PASS || '';
   const from = process.env.SMTP_FROM || (user ? `"App Hitchi" <${user}>` : '"App Hitchi" <no-reply@app-hitchi.local>');
   const to = process.env.MAIL_TO || 'timtboletaje@gmail.com';
