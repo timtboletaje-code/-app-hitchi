@@ -753,7 +753,7 @@ app.get('/api/excel-completo', async (req, res) => {
 
 function getMailConfig() {
   const apiKey = process.env.SENDGRID_API_KEY || '';
-  const fromEmail = process.env.SMTP_FROM_EMAIL || process.env.EMAIL_USER || 'app@hitchi.com';
+  const fromEmail = process.env.SMTP_FROM_EMAIL || process.env.EMAIL_USER || 'timtboletaje@gmail.com';
   const fromName = process.env.SMTP_FROM_NAME || 'App Hitchi';
   const to = process.env.MAIL_TO || 'timtboletaje@gmail.com';
   const cc = process.env.MAIL_CC || 'marianozar.c@gmail.com';
