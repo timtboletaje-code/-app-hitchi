@@ -4,7 +4,6 @@ const path = require('path');
 const fs = require('fs');
 const PDFDocument = require('pdfkit');
 const ExcelJS = require('exceljs');
-const nodemailer = require('nodemailer');
 const cors = require('cors');
 require('express-async-errors');
 
@@ -753,29 +752,21 @@ app.get('/api/excel-completo', async (req, res) => {
 });
 
 function getMailConfig() {
-  const host = process.env.SMTP_HOST || 'smtp-relay.brevo.com';
-  const port = parseInt(process.env.SMTP_PORT || '587', 10);
-  const user = process.env.SMTP_USER || process.env.EMAIL_USER || 'cbd6a0001@smtp-brevo.com';
-  const pass = process.env.SMTP_PASS || process.env.EMAIL_PASS || '';
-  const from = process.env.SMTP_FROM || (user ? `"App Hitchi" <${user}>` : '"App Hitchi" <no-reply@app-hitchi.local>');
+  const apiKey = process.env.SENDGRID_API_KEY || '';
+  const fromEmail = process.env.SMTP_FROM_EMAIL || process.env.EMAIL_USER || 'app@hitchi.com';
+  const fromName = process.env.SMTP_FROM_NAME || 'App Hitchi';
   const to = process.env.MAIL_TO || 'timtboletaje@gmail.com';
   const cc = process.env.MAIL_CC || 'marianozar.c@gmail.com';
-  return { host, port, secure: port === 465, user, pass, from, to, cc };
+  return { apiKey, fromEmail, fromName, to, cc };
 }
 
-async function verificarSMTP() {
+async function verificarEmail() {
   const cfg = getMailConfig();
-  if (!cfg.user || !cfg.pass) {
-    console.log('[EMAIL] SMTP no configurado (faltan SMTP_USER/SMTP_PASS o EMAIL_USER/EMAIL_PASS). Se omitirá el envío.');
+  if (!cfg.apiKey) {
+    console.log('[EMAIL] SendGrid API key no configurada (falta SENDGRID_API_KEY). Se omitirá el envío.');
     return;
   }
-  try {
-    const t = nodemailer.createTransport({ host: cfg.host, port: cfg.port, secure: cfg.secure, auth: { user: cfg.user, pass: cfg.pass } });
-    await t.verify();
-    console.log(`[EMAIL] SMTP verificado OK (${cfg.host}:${cfg.port}, user=${cfg.user})`);
-  } catch (e) {
-    console.error('[EMAIL] Error verificando SMTP al iniciar:', e);
-  }
+  console.log(`[EMAIL] SendGrid configurado (from=${cfg.fromEmail}, to=${cfg.to}, cc=${cfg.cc})`);
 }
 
 async function generarYEnviarPDF(folio) {
@@ -783,17 +774,41 @@ async function generarYEnviarPDF(folio) {
     const i = await get('SELECT * FROM incidencias WHERE folio = ?', [folio]); if (!i) { console.error('[EMAIL] Incidencia no encontrada para envío:', folio); return; }
     const pdf = await generarPDF(folio);
     const cfg = getMailConfig();
-    if (!cfg.user || !cfg.pass) { console.log('[EMAIL] Email no configurado. PDF generado para', folio); return; }
-    const t = nodemailer.createTransport({ host: cfg.host, port: cfg.port, secure: cfg.secure, auth: { user: cfg.user, pass: cfg.pass } });
-    const info = await t.sendMail({
-      from: cfg.from,
-      to: cfg.to,
-      cc: cfg.cc,
-      subject: `Reporte de Mantenimiento - ${folio}`,
-      text: `Folio: ${folio}\nEstación: ${i.estacion}\nEquipo: ${i.equipo}\nTécnico: ${i.tecnico_asignado}`,
-      attachments: [{ filename: `reporte-${folio}.pdf`, content: pdf, contentType: 'application/pdf' }]
+    if (!cfg.apiKey) { console.error('[EMAIL] SendGrid API key no configurada'); return; }
+    const pdfBase64 = Buffer.from(pdf).toString('base64');
+    const htmlBody = `<p><strong>Reporte de Mantenimiento</strong></p>
+<p>Folio: ${folio}<br>Estación: ${i.estacion || ''}<br>Equipo: ${i.equipo || ''}<br>Técnico: ${i.tecnico_asignado || ''}</p>`;
+    const response = await fetch('https://api.sendgrid.com/v3/mail/send', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${cfg.apiKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        personalizations: [{
+          to: [{ email: cfg.to }],
+          cc: [{ email: cfg.cc }]
+        }],
+        from: { email: cfg.fromEmail, name: cfg.fromName },
+        subject: `Reporte de Mantenimiento - ${folio}`,
+        content: [{ type: 'text/html', value: htmlBody }],
+        attachments: [{
+          content: pdfBase64,
+          filename: `reporte-${folio}.pdf`,
+          type: 'application/pdf',
+          disposition: 'attachment'
+        }]
+      })
     });
-    console.log(`[EMAIL] Email enviado: ${folio} -> to=${cfg.to} cc=${cfg.cc} messageId=${info && info.messageId}`);
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      console.error('[EMAIL] Error enviando correo (SendGrid):', response.status, response.statusText, errorText);
+      throw new Error(`SendGrid error ${response.status}: ${errorText}`);
+    }
+
+    const messageId = response.headers.get('x-message-id');
+    console.log(`[EMAIL] Email enviado: ${folio} -> to=${cfg.to} cc=${cfg.cc} messageId=${messageId || ''}`);
   } catch (e) {
     console.error('[EMAIL] Error enviando correo para', folio, ':', e);
     throw e;
@@ -814,6 +829,6 @@ initDB().then(() => {
   app.listen(PORT, () => {
     console.log(`App Hitchi en http://localhost:${PORT}`);
     console.log(`Equipos: ${equipos.length} en ${estacionesUnicas.length} estaciones`);
-    verificarSMTP();
+    verificarEmail();
   });
 }).catch(e => { console.error('Error:', e); process.exit(1); });
